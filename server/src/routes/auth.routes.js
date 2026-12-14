@@ -21,7 +21,7 @@ function setSessionCookie(res, user) {
   const token = signToken(user._id);
   res.cookie(env.authCookieName, token, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: env.cookieSecure ? "none" : "lax",
     secure: env.cookieSecure,
     maxAge: 7 * 24 * 60 * 60 * 1000, // matches default JWT expiry
     path: "/",
@@ -126,7 +126,7 @@ router.get("/me", requireAuth, asyncWrap(async (req, res) => {
 
 // POST /api/auth/logout — clears the session cookie.
 router.post("/logout", (_req, res) => {
-  res.clearCookie(env.authCookieName, { httpOnly: true, sameSite: "lax", secure: env.cookieSecure, path: "/" });
+  res.clearCookie(env.authCookieName, { httpOnly: true, sameSite: env.cookieSecure ? "none" : "lax", secure: env.cookieSecure, path: "/" });
   ok(res, 200, "Signed out.");
 });
 
