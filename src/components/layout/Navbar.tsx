@@ -8,6 +8,9 @@ import { useDemo } from "@/store/demoStore";
 import { cn } from "@/lib/utils";
 import { UserAvatar } from "@/components/auth/UserAvatar";
 import { useLogout } from "@/hooks/use-logout";
+import { NotificationBell } from "@/components/layout/NotificationBell";
+import { MessagesButton } from "@/components/layout/MessagesButton";
+import { config } from "@/lib/config";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 
 const NAV = [
@@ -62,6 +65,9 @@ export function Navbar() {
             );
           })}
         </ul>
+        <div className="flex items-center gap-1 lg:gap-2">
+        {user && !user.demo && !config.useMock && <MessagesButton key={`m-${user.email}`} light={light} />}
+        {user && !user.demo && !config.useMock && <NotificationBell key={user.email} role={user.role} light={light} />}
         <div className="hidden items-center gap-2 lg:flex">
           {user ? (
             <DropdownMenu open={accountOpen} onOpenChange={setAccountOpen}>
@@ -100,6 +106,7 @@ export function Navbar() {
         <Button variant="ghost" size="icon" className={cn("rounded-lg lg:hidden", light ? "text-on-image" : "text-foreground")} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? "Close menu" : "Open menu"}>
           {open ? <X className="size-6" /> : <Menu className="size-6" />}
         </Button>
+        </div>
       </nav>
       <AnimatePresence>
         {open && (

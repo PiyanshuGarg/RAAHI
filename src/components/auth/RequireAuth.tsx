@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useDemo } from "@/store/demoStore";
 import { AUTH_MESSAGES } from "@/lib/auth";
+import { config } from "@/lib/config";
 import { Skeleton } from "@/components/common/States";
 import { Button } from "@/components/ui/button";
 import type { AccountRole } from "@/types";
@@ -30,7 +31,9 @@ export function RequireAuth({
   children: React.ReactNode;
 }) {
   const ready = useDemo((s) => s.ready);
-  const user = useDemo((s) => s.user);
+  const stored = useDemo((s) => s.user);
+  // In real mode a local demo identity never counts as signed in.
+  const user = stored && (config.useMock || !stored.demo) ? stored : null;
   const updateUser = useDemo((s) => s.updateUser);
   const navigate = useNavigate();
   const href = useRouterState({ select: (s) => s.location.href });
@@ -70,7 +73,7 @@ export function RequireAuth({
             Driver verification stays separate — switching here is for demo testing only and does not verify you.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Button
+            {config.useMock && <Button
               size="lg"
               onClick={() => {
                 updateUser({ role: "driver" });
@@ -78,7 +81,7 @@ export function RequireAuth({
               }}
             >
               Continue as a driver (demo)
-            </Button>
+            </Button>}
             <Button asChild size="lg" variant="outline"><Link to="/dashboard">Back to my trips</Link></Button>
           </div>
         </div>

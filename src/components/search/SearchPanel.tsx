@@ -10,6 +10,7 @@ import { findLocationByName } from "@/data/locations";
 import { normalizeCity, searchErrors } from "@/services/rideService";
 import type { Location, RideSearch, RideType } from "@/types";
 import { cn } from "@/lib/utils";
+import { config } from "@/lib/config";
 
 export function SearchPanel({ initial, compact = false, className }: { initial?: RideSearch; compact?: boolean; className?: string }) {
   const navigate = useNavigate();
@@ -32,8 +33,8 @@ export function SearchPanel({ initial, compact = false, className }: { initial?:
       const location = findLocationByName(normalizeCity(value));
       return location && (normalizeCity(location.name) === normalizeCity(value) || location.id === normalizeCity(value)) ? location : undefined;
     };
-    const f = fromPlace ?? exact(from);
-    const t = toPlace ?? exact(to);
+    const f = fromPlace ?? (config.useMock ? exact(from) : undefined);
+    const t = toPlace ?? (config.useMock ? exact(to) : undefined);
     if (!from.trim()) err.from = "Where are you leaving from?";
     else if (!f) err.from = "Pick a city from the suggestions";
     if (!to.trim()) err.to = "Where are you going?";
@@ -61,7 +62,7 @@ export function SearchPanel({ initial, compact = false, className }: { initial?:
             </button>
           ))}
         </div>
-        {!compact && <span className="hidden text-xs text-muted-foreground sm:block">Sample cities across North India</span>}
+        {!compact && config.useMock && <span className="hidden text-xs text-muted-foreground sm:block">Demo cities across North India</span>}
       </div>
       {compact ? (
         <div className="grid gap-3 lg:grid-cols-[1fr_auto_1fr_0.8fr_0.7fr_auto] lg:items-end">

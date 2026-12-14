@@ -1,12 +1,18 @@
+import { PaymentHistory } from "@/components/payments/PaymentHistory";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { MapPin, Plus, Ticket, Trash2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { config } from "@/lib/config";
+import type { Booking } from "@/types";
 import { toast } from "sonner";
 import { useDemo } from "@/store/demoStore";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { AUTH_MESSAGES } from "@/lib/auth";
 import { bookingService } from "@/services/bookingService";
+import { TrackingLink } from "@/components/trips/TrackingLink";
+import { RateDriver } from "@/components/ratings/RateDriver";
 import { TripCard } from "@/components/trips/TripCard";
+import { chatAvailable, chatEligible } from "@/services/chatService";
 import { EmptyState, Skeleton, DemoBadge } from "@/components/common/States";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -38,7 +44,23 @@ function Dashboard() {
   const ready = useDemo((s) => s.ready);
   const user = useDemo((s) => s.user);
   const allBookings = useDemo((s) => s.bookings);
-  const bookings = useMemo(() => allBookings.filter((b) => b.mine), [allBookings]);
+  // Real mode: bookings come only from GET /api/bookings/my.
+  const [realBookings, setRealBookings] = useState<Booking[] | null>(null);
+  const [realError, setRealError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    if (config.useMock || !ready || !user) return;
+    let alive = true;
+    setRealError(null);
+    bookingService.mine()
+      .then((list) => alive && setRealBookings(list))
+      .catch((e) => alive && setRealError(e instanceof Error ? e.message : "Could not load your bookings."));
+    return () => { alive = false; };
+  }, [ready, user, reload]);
+  const bookings = useMemo(
+    () => (config.useMock ? allBookings.filter((b) => b.mine) : (realBookings ?? [])),
+    [allBookings, realBookings],
+  );
   const places = useDemo((s) => s.savedPlaces);
   const { addPlace, removePlace } = useDemo.getState();
   const navigate = useNavigate();
@@ -49,7 +71,7 @@ function Dashboard() {
     if (!cancelId || cancelling.current) return;
     cancelling.current = true;
     setCancelBusy(true);
-    try { await bookingService.cancel(cancelId); setCancelId(null); toast("Booking cancelled (demo)"); }
+    try { await bookingService.cancel(cancelId); setCancelId(null); toast(config.useMock ? "Booking cancelled (demo)" : "Booking cancelled"); setReload((n) => n + 1); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Cancellation failed"); }
     finally { cancelling.current = false; setCancelBusy(false); }
   };
@@ -57,8 +79,8 @@ function Dashboard() {
   const [loc, setLoc] = useState(LOCATIONS[2].id);
 
   const today = todayPlus(0);
-  const upcoming = bookings.filter((b) => b.status !== "cancelled" && b.status !== "completed" && b.rideSnapshot.date >= today);
-  const past = bookings.filter((b) => b.status === "completed" || b.status === "cancelled" || b.rideSnapshot.date < today);
+  const upcoming = bookings.filter((b) => b.status !== "cancelled" && b.status !== "rejected" && b.status !== "completed" && b.rideSnapshot.date >= today);
+  const past = bookings.filter((b) => b.status === "completed" || b.status === "cancelled" || b.status === "rejected" || b.rideSnapshot.date < today);
 
   if (!ready) return <div className="container-r space-y-4 pb-24 pt-28"><Skeleton className="h-14 w-1/2" /><Skeleton className="h-28" /><Skeleton className="h-28" /></div>;
 
@@ -81,11 +103,17 @@ function Dashboard() {
       <div className="container-r mt-10 grid gap-10 lg:grid-cols-[1fr_20rem]">
         <Tabs defaultValue="upcoming">
           <div className="flex items-center justify-between gap-3">
-            <TabsList className="rounded-xl"><TabsTrigger value="upcoming" className="rounded-lg">Upcoming ({upcoming.length})</TabsTrigger><TabsTrigger value="past" className="rounded-lg">Past & cancelled ({past.length})</TabsTrigger></TabsList>
-            <DemoBadge className="hidden sm:inline-flex">Local demo</DemoBadge>
+            <TabsList className="rounded-xl"><TabsTrigger value="upcoming" className="rounded-lg">Upcoming ({upcoming.length})</TabsTrigger><TabsTrigger value="past" className="rounded-lg">Past ({past.length})</TabsTrigger>{!config.useMock && user?.role === "passenger" && <TabsTrigger value="payments" className="rounded-lg">Payments</TabsTrigger>}</TabsList>
+            {config.useMock && <DemoBadge className="hidden sm:inline-flex">Local demo</DemoBadge>}
           </div>
           <TabsContent value="upcoming" className="mt-6">
-            {upcoming.length === 0 ? (
+            {realError ? (
+              <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">
+                {realError} <Button size="sm" variant="outline" className="ml-2" onClick={() => setReload((n) => n + 1)}>Retry</Button>
+              </div>
+            ) : !config.useMock && !realBookings ? (
+              <div className="space-y-4"><Skeleton className="h-28" /><Skeleton className="h-28" /></div>
+            ) : upcoming.length === 0 ? (
               <EmptyState icon={<Ticket className="size-6" />} title="Your first journey awaits" body="Book a seat on a shared ride and it will appear here with its status and reference." action={<Button asChild><Link to="/explore">Explore rides</Link></Button>} />
             ) : (
               <ol className="relative space-y-4 border-l-2 border-dashed border-forest/20 pl-6">
@@ -94,6 +122,8 @@ function Dashboard() {
                     <span className="absolute -left-[1.95rem] top-8 size-3 rounded-full bg-forest" />
                     <TripCard b={b} actions={<>
                       <Button asChild size="sm" variant="outline"><Link to="/ride/$rideId" params={{ rideId: b.rideId }}>Details</Link></Button>
+                      <TrackingLink bookingId={b.id} status={b.status} />
+                      {chatAvailable() && chatEligible(b.status) && <Button asChild size="sm"><Link to="/messages" search={{ booking: b.id }}>Chat</Link></Button>}
                       <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setCancelId(b.id)}>Cancel</Button>
                     </>} />
                   </li>
@@ -103,9 +133,10 @@ function Dashboard() {
           </TabsContent>
           <TabsContent value="past" className="mt-6 space-y-4">
             {past.length === 0 ? <EmptyState title="No past trips" body="Completed and cancelled journeys will show here." /> : past.map((b) => (
-              <TripCard key={b.id} b={b} actions={<Button size="sm" variant="outline" onClick={() => navigate({ to: "/explore", search: { from: b.rideSnapshot.origin.name, to: b.rideSnapshot.destination.name } })}>Rebook</Button>} />
+              <TripCard key={b.id} b={b} actions={<><TrackingLink bookingId={b.id} status={b.status} />{!config.useMock && b.status === "completed" && <RateDriver booking={b} />}{chatAvailable() && b.status === "completed" && <Button asChild size="sm" variant="ghost"><Link to="/messages" search={{ booking: b.id }}>Chat history</Link></Button>}<Button size="sm" variant="outline" onClick={() => navigate({ to: "/explore", search: { from: b.rideSnapshot.origin.name, to: b.rideSnapshot.destination.name } })}>Rebook</Button></>} />
             ))}
           </TabsContent>
+          {!config.useMock && user?.role === "passenger" && <TabsContent value="payments" className="mt-6"><PaymentHistory reload={reload}/></TabsContent>}
         </Tabs>
 
         <aside className="space-y-6">

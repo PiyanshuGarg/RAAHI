@@ -1,3 +1,5 @@
+import { RatingBadge } from "@/components/ratings/RatingBadge";
+import { config } from "@/lib/config";
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, BadgeCheck, Briefcase, ChevronDown, Dog, Music, Star, Zap } from "lucide-react";
@@ -31,7 +33,7 @@ export function RideCard({ ride, selected, onSelect, match, matchSearch }: { rid
           <div className="relative flex items-center">
             <span className="size-2 rounded-full border-2 border-forest" />
             <span className="h-px flex-1 bg-border" />
-            <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[11px] font-bold text-muted-foreground">{ride.route.isSample && "~"}{duration(ride.route.durationMin)}</span>
+            <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[11px] font-bold text-muted-foreground">{ride.route.isSample && "~"}{duration(Math.round(ride.route.durationMin))}</span>
             <span className="h-px flex-1 bg-border" />
             <span className="size-2 rounded-full bg-forest" />
           </div>
@@ -39,7 +41,7 @@ export function RideCard({ ride, selected, onSelect, match, matchSearch }: { rid
             {arr.time}{arr.dayOffset > 0 && <sup className="ml-0.5 text-xs text-coral">+1</sup>}
           </time>
           <p className="mt-1.5 text-sm font-semibold">{ride.origin.name}</p>
-          <p className="mt-1.5 text-center text-[11px] text-muted-foreground">~{ride.route.distanceKm} km{ride.route.isSample && " · est."}</p>
+          <p className="mt-1.5 text-center text-[11px] text-muted-foreground">{ride.route.distanceKm.toFixed(1)} km · {ride.route.isSample ? "sample" : "road"}</p>
           <p className="mt-1.5 text-right text-sm font-semibold">{ride.destination.name}</p>
         </div>
         <div className="text-right">
@@ -52,14 +54,18 @@ export function RideCard({ ride, selected, onSelect, match, matchSearch }: { rid
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-border pt-4">
         <div className="flex items-center gap-3">
-          <img src={ride.driver.avatar} alt="" loading="lazy" className="size-10 rounded-full object-cover ring-2 ring-background" />
+          {ride.driver.avatar ? (
+            <img src={ride.driver.avatar} alt="" loading="lazy" className="size-10 rounded-full object-cover ring-2 ring-background" />
+          ) : (
+            <span className="flex size-10 items-center justify-center rounded-full bg-secondary text-sm font-bold text-forest ring-2 ring-background" aria-hidden>{ride.driver.name.charAt(0)}</span>
+          )}
           <div className="leading-tight">
             <p className="flex items-center gap-1 text-sm font-bold">
               {ride.driver.name}
               {ride.driver.verified.id && <BadgeCheck className="size-4 text-forest" aria-label="ID checked (demo)" />}
             </p>
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Star className="size-3 fill-coral text-coral" /> {ride.driver.rating.toFixed(1)} · {ride.driver.vehicle.make} {ride.driver.vehicle.model}
+              {config.useMock ? <><Star className="size-3 fill-coral text-coral" /> {ride.driver.rating.toFixed(1)}</> : <RatingBadge average={ride.driver.rating} count={ride.driver.ratingCount} emptyLabel="New driver" />} · {ride.driver.vehicle ? `${ride.driver.vehicle.make} ${ride.driver.vehicle.model}` : "Vehicle not added"}
             </p>
           </div>
         </div>

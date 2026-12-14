@@ -1,5 +1,6 @@
+import type { PaymentMethod, PaymentStatus } from "@/services/paymentService";
 export type RideType = "local" | "intercity";
-export type AccountRole = "passenger" | "driver";
+export type AccountRole = "passenger" | "driver" | "admin";
 
 export interface Location {
   id: string;
@@ -61,7 +62,12 @@ export interface User {
   memberSince: string;
   verified: { email: boolean; phone: boolean; id: boolean };
   rating: number;
+  /** Number of real, visible reviews (backend). Absent for demo identities. */
+  ratingCount?: number;
   reviews: Review[];
+  tripsCompleted?: number;
+  /** True for local demo identities — never real backend accounts. */
+  demo?: boolean;
 }
 
 export interface Driver extends User {
@@ -93,7 +99,7 @@ export interface Ride {
   ownerEmail?: string;
 }
 
-export type BookingStatus = "confirmed" | "pending" | "cancelled" | "completed";
+export type BookingStatus = "confirmed" | "pending" | "rejected" | "cancelled" | "completed";
 
 export interface Booking {
   id: string;
@@ -104,8 +110,12 @@ export interface Booking {
   seats: number;
   total: number;
   status: BookingStatus;
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: PaymentStatus;
   createdAt: string;
   mine: boolean;
+  /** Real mode only: safe passenger profile shown to the ride's driver. */
+  passenger?: { id: string; name: string; avatar: string; rating: number; tripsCompleted: number } | null;
 }
 
 export interface SavedPlace {
@@ -130,6 +140,10 @@ export interface RideSearch {
 export interface PublishRideInput {
   originId: string;
   destinationId: string;
+  /** Selected geocoded places override legacy demo identifiers. */
+  origin?: Location;
+  destination?: Location;
+  route?: Route;
   date: string;
   departure: string;
   pickupNote: string;

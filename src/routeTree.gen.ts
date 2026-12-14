@@ -10,20 +10,45 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DriverRouteImport } from './routes/driver'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as OfferRideRouteImport } from './routes/offer-ride'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SafetyRouteImport } from './routes/safety'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminActiveTripsRouteImport } from './routes/admin.active-trips'
+import { Route as AdminAuditLogsRouteImport } from './routes/admin.audit-logs'
+import { Route as AdminBookingsRouteImport } from './routes/admin.bookings'
+import { Route as AdminChatReportsRouteImport } from './routes/admin.chat-reports'
+import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
+import { Route as AdminDriverVerificationsRouteImport } from './routes/admin.driver-verifications'
+import { Route as AdminDriversRouteImport } from './routes/admin.drivers'
+import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
+import { Route as AdminReviewsRouteImport } from './routes/admin.reviews'
+import { Route as AdminRidesRouteImport } from './routes/admin.rides'
+import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminSosIncidentsRouteImport } from './routes/admin.sos-incidents'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
+import { Route as AdminLoginRouteImport } from './routes/admin_.login'
+import { Route as DriverVerificationRouteImport } from './routes/driver_.verification'
 import { Route as RideRideIdRouteImport } from './routes/ride.$rideId'
+import { Route as TripBookingIdRouteImport } from './routes/trip.$bookingId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -51,6 +76,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MessagesRoute = MessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OfferRideRoute = OfferRideRouteImport.update({
   id: '/offer-ride',
   path: '/offer-ride',
@@ -59,6 +89,11 @@ const OfferRideRoute = OfferRideRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SafetyRoute = SafetyRouteImport.update({
@@ -71,24 +106,130 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminActiveTripsRoute = AdminActiveTripsRouteImport.update({
+  id: '/active-trips',
+  path: '/active-trips',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuditLogsRoute = AdminAuditLogsRouteImport.update({
+  id: '/audit-logs',
+  path: '/audit-logs',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminBookingsRoute = AdminBookingsRouteImport.update({
+  id: '/bookings',
+  path: '/bookings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminChatReportsRoute = AdminChatReportsRouteImport.update({
+  id: '/chat-reports',
+  path: '/chat-reports',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDashboardRoute = AdminDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDriverVerificationsRoute =
+  AdminDriverVerificationsRouteImport.update({
+    id: '/driver-verifications',
+    path: '/driver-verifications',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminDriversRoute = AdminDriversRouteImport.update({
+  id: '/drivers',
+  path: '/drivers',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminReviewsRoute = AdminReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRidesRoute = AdminRidesRouteImport.update({
+  id: '/rides',
+  path: '/rides',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSosIncidentsRoute = AdminSosIncidentsRouteImport.update({
+  id: '/sos-incidents',
+  path: '/sos-incidents',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/admin_/login',
+  path: '/admin/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DriverVerificationRoute = DriverVerificationRouteImport.update({
+  id: '/driver_/verification',
+  path: '/driver/verification',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RideRideIdRoute = RideRideIdRouteImport.update({
   id: '/ride/$rideId',
   path: '/ride/$rideId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TripBookingIdRoute = TripBookingIdRouteImport.update({
+  id: '/trip/$bookingId',
+  path: '/trip/$bookingId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/driver': typeof DriverRoute
   '/explore': typeof ExploreRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
+  '/messages': typeof MessagesRoute
   '/offer-ride': typeof OfferRideRoute
   '/profile': typeof ProfileRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/safety': typeof SafetyRoute
   '/signup': typeof SignupRoute
+  '/admin/active-trips': typeof AdminActiveTripsRoute
+  '/admin/audit-logs': typeof AdminAuditLogsRoute
+  '/admin/bookings': typeof AdminBookingsRoute
+  '/admin/chat-reports': typeof AdminChatReportsRoute
+  '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/driver-verifications': typeof AdminDriverVerificationsRoute
+  '/admin/drivers': typeof AdminDriversRoute
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/reviews': typeof AdminReviewsRoute
+  '/admin/rides': typeof AdminRidesRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/sos-incidents': typeof AdminSosIncidentsRoute
+  '/admin/users': typeof AdminUsersRoute
+  '/admin/login': typeof AdminLoginRoute
+  '/driver/verification': typeof DriverVerificationRoute
   '/ride/$rideId': typeof RideRideIdRoute
+  '/trip/$bookingId': typeof TripBookingIdRoute
+  '/admin/': typeof AdminIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -97,40 +238,99 @@ export interface FileRoutesByTo {
   '/explore': typeof ExploreRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
+  '/messages': typeof MessagesRoute
   '/offer-ride': typeof OfferRideRoute
   '/profile': typeof ProfileRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/safety': typeof SafetyRoute
   '/signup': typeof SignupRoute
+  '/admin/active-trips': typeof AdminActiveTripsRoute
+  '/admin/audit-logs': typeof AdminAuditLogsRoute
+  '/admin/bookings': typeof AdminBookingsRoute
+  '/admin/chat-reports': typeof AdminChatReportsRoute
+  '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/driver-verifications': typeof AdminDriverVerificationsRoute
+  '/admin/drivers': typeof AdminDriversRoute
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/reviews': typeof AdminReviewsRoute
+  '/admin/rides': typeof AdminRidesRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/sos-incidents': typeof AdminSosIncidentsRoute
+  '/admin/users': typeof AdminUsersRoute
+  '/admin/login': typeof AdminLoginRoute
+  '/driver/verification': typeof DriverVerificationRoute
   '/ride/$rideId': typeof RideRideIdRoute
+  '/trip/$bookingId': typeof TripBookingIdRoute
+  '/admin': typeof AdminIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/driver': typeof DriverRoute
   '/explore': typeof ExploreRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
+  '/messages': typeof MessagesRoute
   '/offer-ride': typeof OfferRideRoute
   '/profile': typeof ProfileRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/safety': typeof SafetyRoute
   '/signup': typeof SignupRoute
+  '/admin/active-trips': typeof AdminActiveTripsRoute
+  '/admin/audit-logs': typeof AdminAuditLogsRoute
+  '/admin/bookings': typeof AdminBookingsRoute
+  '/admin/chat-reports': typeof AdminChatReportsRoute
+  '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/driver-verifications': typeof AdminDriverVerificationsRoute
+  '/admin/drivers': typeof AdminDriversRoute
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/reviews': typeof AdminReviewsRoute
+  '/admin/rides': typeof AdminRidesRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/sos-incidents': typeof AdminSosIncidentsRoute
+  '/admin/users': typeof AdminUsersRoute
+  '/admin_/login': typeof AdminLoginRoute
+  '/driver_/verification': typeof DriverVerificationRoute
   '/ride/$rideId': typeof RideRideIdRoute
+  '/trip/$bookingId': typeof TripBookingIdRoute
+  '/admin/': typeof AdminIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/dashboard'
     | '/driver'
     | '/explore'
     | '/how-it-works'
     | '/login'
+    | '/messages'
     | '/offer-ride'
     | '/profile'
+    | '/reset-password'
     | '/safety'
     | '/signup'
+    | '/admin/active-trips'
+    | '/admin/audit-logs'
+    | '/admin/bookings'
+    | '/admin/chat-reports'
+    | '/admin/dashboard'
+    | '/admin/driver-verifications'
+    | '/admin/drivers'
+    | '/admin/payments'
+    | '/admin/reviews'
+    | '/admin/rides'
+    | '/admin/settings'
+    | '/admin/sos-incidents'
+    | '/admin/users'
+    | '/admin/login'
+    | '/driver/verification'
     | '/ride/$rideId'
+    | '/trip/$bookingId'
+    | '/admin/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -139,38 +339,83 @@ export interface FileRouteTypes {
     | '/explore'
     | '/how-it-works'
     | '/login'
+    | '/messages'
     | '/offer-ride'
     | '/profile'
+    | '/reset-password'
     | '/safety'
     | '/signup'
+    | '/admin/active-trips'
+    | '/admin/audit-logs'
+    | '/admin/bookings'
+    | '/admin/chat-reports'
+    | '/admin/dashboard'
+    | '/admin/driver-verifications'
+    | '/admin/drivers'
+    | '/admin/payments'
+    | '/admin/reviews'
+    | '/admin/rides'
+    | '/admin/settings'
+    | '/admin/sos-incidents'
+    | '/admin/users'
+    | '/admin/login'
+    | '/driver/verification'
     | '/ride/$rideId'
+    | '/trip/$bookingId'
+    | '/admin'
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/dashboard'
     | '/driver'
     | '/explore'
     | '/how-it-works'
     | '/login'
+    | '/messages'
     | '/offer-ride'
     | '/profile'
+    | '/reset-password'
     | '/safety'
     | '/signup'
+    | '/admin/active-trips'
+    | '/admin/audit-logs'
+    | '/admin/bookings'
+    | '/admin/chat-reports'
+    | '/admin/dashboard'
+    | '/admin/driver-verifications'
+    | '/admin/drivers'
+    | '/admin/payments'
+    | '/admin/reviews'
+    | '/admin/rides'
+    | '/admin/settings'
+    | '/admin/sos-incidents'
+    | '/admin/users'
+    | '/admin_/login'
+    | '/driver_/verification'
     | '/ride/$rideId'
+    | '/trip/$bookingId'
+    | '/admin/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRouteWithChildren
   DashboardRoute: typeof DashboardRoute
   DriverRoute: typeof DriverRoute
   ExploreRoute: typeof ExploreRoute
   HowItWorksRoute: typeof HowItWorksRoute
   LoginRoute: typeof LoginRoute
+  MessagesRoute: typeof MessagesRoute
   OfferRideRoute: typeof OfferRideRoute
   ProfileRoute: typeof ProfileRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SafetyRoute: typeof SafetyRoute
   SignupRoute: typeof SignupRoute
+  AdminLoginRoute: typeof AdminLoginRoute
+  DriverVerificationRoute: typeof DriverVerificationRoute
   RideRideIdRoute: typeof RideRideIdRoute
+  TripBookingIdRoute: typeof TripBookingIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -180,6 +425,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -217,6 +469,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/messages': {
+      id: '/messages'
+      path: '/messages'
+      fullPath: '/messages'
+      preLoaderRoute: typeof MessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/offer-ride': {
       id: '/offer-ride'
       path: '/offer-ride'
@@ -229,6 +488,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/safety': {
@@ -245,6 +511,118 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/active-trips': {
+      id: '/admin/active-trips'
+      path: '/active-trips'
+      fullPath: '/admin/active-trips'
+      preLoaderRoute: typeof AdminActiveTripsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/audit-logs': {
+      id: '/admin/audit-logs'
+      path: '/audit-logs'
+      fullPath: '/admin/audit-logs'
+      preLoaderRoute: typeof AdminAuditLogsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/bookings': {
+      id: '/admin/bookings'
+      path: '/bookings'
+      fullPath: '/admin/bookings'
+      preLoaderRoute: typeof AdminBookingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/chat-reports': {
+      id: '/admin/chat-reports'
+      path: '/chat-reports'
+      fullPath: '/admin/chat-reports'
+      preLoaderRoute: typeof AdminChatReportsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/dashboard': {
+      id: '/admin/dashboard'
+      path: '/dashboard'
+      fullPath: '/admin/dashboard'
+      preLoaderRoute: typeof AdminDashboardRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/driver-verifications': {
+      id: '/admin/driver-verifications'
+      path: '/driver-verifications'
+      fullPath: '/admin/driver-verifications'
+      preLoaderRoute: typeof AdminDriverVerificationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/drivers': {
+      id: '/admin/drivers'
+      path: '/drivers'
+      fullPath: '/admin/drivers'
+      preLoaderRoute: typeof AdminDriversRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/payments': {
+      id: '/admin/payments'
+      path: '/payments'
+      fullPath: '/admin/payments'
+      preLoaderRoute: typeof AdminPaymentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/reviews': {
+      id: '/admin/reviews'
+      path: '/reviews'
+      fullPath: '/admin/reviews'
+      preLoaderRoute: typeof AdminReviewsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/rides': {
+      id: '/admin/rides'
+      path: '/rides'
+      fullPath: '/admin/rides'
+      preLoaderRoute: typeof AdminRidesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/sos-incidents': {
+      id: '/admin/sos-incidents'
+      path: '/sos-incidents'
+      fullPath: '/admin/sos-incidents'
+      preLoaderRoute: typeof AdminSosIncidentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin_/login': {
+      id: '/admin_/login'
+      path: '/admin/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/driver_/verification': {
+      id: '/driver_/verification'
+      path: '/driver/verification'
+      fullPath: '/driver/verification'
+      preLoaderRoute: typeof DriverVerificationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ride/$rideId': {
       id: '/ride/$rideId'
       path: '/ride/$rideId'
@@ -252,21 +630,70 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RideRideIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/trip/$bookingId': {
+      id: '/trip/$bookingId'
+      path: '/trip/$bookingId'
+      fullPath: '/trip/$bookingId'
+      preLoaderRoute: typeof TripBookingIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface AdminRouteChildren {
+  AdminActiveTripsRoute: typeof AdminActiveTripsRoute
+  AdminAuditLogsRoute: typeof AdminAuditLogsRoute
+  AdminBookingsRoute: typeof AdminBookingsRoute
+  AdminChatReportsRoute: typeof AdminChatReportsRoute
+  AdminDashboardRoute: typeof AdminDashboardRoute
+  AdminDriverVerificationsRoute: typeof AdminDriverVerificationsRoute
+  AdminDriversRoute: typeof AdminDriversRoute
+  AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminReviewsRoute: typeof AdminReviewsRoute
+  AdminRidesRoute: typeof AdminRidesRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminSosIncidentsRoute: typeof AdminSosIncidentsRoute
+  AdminUsersRoute: typeof AdminUsersRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminActiveTripsRoute: AdminActiveTripsRoute,
+  AdminAuditLogsRoute: AdminAuditLogsRoute,
+  AdminBookingsRoute: AdminBookingsRoute,
+  AdminChatReportsRoute: AdminChatReportsRoute,
+  AdminDashboardRoute: AdminDashboardRoute,
+  AdminDriverVerificationsRoute: AdminDriverVerificationsRoute,
+  AdminDriversRoute: AdminDriversRoute,
+  AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminReviewsRoute: AdminReviewsRoute,
+  AdminRidesRoute: AdminRidesRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
+  AdminSosIncidentsRoute: AdminSosIncidentsRoute,
+  AdminUsersRoute: AdminUsersRoute,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRouteWithChildren,
   DashboardRoute: DashboardRoute,
   DriverRoute: DriverRoute,
   ExploreRoute: ExploreRoute,
   HowItWorksRoute: HowItWorksRoute,
   LoginRoute: LoginRoute,
+  MessagesRoute: MessagesRoute,
   OfferRideRoute: OfferRideRoute,
   ProfileRoute: ProfileRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SafetyRoute: SafetyRoute,
   SignupRoute: SignupRoute,
+  AdminLoginRoute: AdminLoginRoute,
+  DriverVerificationRoute: DriverVerificationRoute,
   RideRideIdRoute: RideRideIdRoute,
+  TripBookingIdRoute: TripBookingIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

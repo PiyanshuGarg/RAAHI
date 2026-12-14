@@ -8,6 +8,7 @@ import { smartMatch } from "@/services/matchService";
 import { routingAvailable, type LngLat } from "@/services/routingService";
 import type { RouteMatch } from "@/lib/routeMatch";
 import { findLocationByName } from "@/data/locations";
+import { config } from "@/lib/config";
 import { useDemo } from "@/store/demoStore";
 import { SearchPanel } from "@/components/search/SearchPanel";
 import { RideCard } from "@/components/rides/RideCard";
@@ -80,13 +81,16 @@ function Explore() {
     if (!ready || !smartOn || !pickup || !drop) { setSmart({ status: "idle", matches: new Map(), rides: [] }); return; }
     let live = true;
     setSmart((s) => ({ ...s, status: "loading" }));
+    // Demo mode matches against the local store; real mode matches against the
+    // rides the server returned for this search.
+    const source = config.useMock ? allRides : (results ?? []);
     let candidates: Ride[] = [];
-    try { candidates = matchRides(allRides, { date: search.date }); } catch { candidates = []; }
+    try { candidates = matchRides(source, { date: search.date }); } catch { candidates = []; }
     smartMatch(candidates, pickup, drop)
       .then((r) => { if (live) { setSmart({ status: "done", matches: r.matches, rides: candidates.filter((c) => r.matches.has(c.id)), error: r.failed ? `${r.failed} ride(s) could not be route-checked` : undefined }); if (r.matches.size) setSort("match"); } })
       .catch((e) => live && setSmart({ status: "error", matches: new Map(), rides: [], error: e.message ?? "Route matching failed" }));
     return () => { live = false; };
-  }, [ready, smartOn, pickup, drop, search.date, allRides, retry]);
+  }, [ready, smartOn, pickup, drop, search.date, allRides, results, retry]);
 
   const merged = useMemo(() => {
     if (!results) return null;
@@ -120,7 +124,7 @@ function Explore() {
                 {search.date ? prettyDate(search.date) : "Any date"} · {search.seats ?? 1} passenger{(search.seats ?? 1) > 1 ? "s" : ""}
               </p>
             </div>
-            <DemoBadge>Showing demo rides</DemoBadge>
+            {config.useMock && <DemoBadge>Showing demo rides</DemoBadge>}
           </div>
           <SearchPanel key={JSON.stringify(search)} initial={search} compact className="mt-6 shadow-soft" />
         </div>

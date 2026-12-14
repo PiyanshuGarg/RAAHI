@@ -3,7 +3,7 @@ export const inr = (n: number) =>
 
 export function addMinutes(hhmm: string, mins: number) {
   const [h, m] = hhmm.split(":").map(Number);
-  const total = h * 60 + m + mins;
+  const total = h * 60 + m + Math.round(mins);
   const dayOffset = Math.floor(total / 1440);
   const t = ((total % 1440) + 1440) % 1440;
   const s = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
@@ -11,6 +11,7 @@ export function addMinutes(hhmm: string, mins: number) {
 }
 
 export const duration = (min: number) => {
+  min = Math.round(min);
   const h = Math.floor(min / 60);
   const m = min % 60;
   return h ? `${h}h${m ? ` ${String(m).padStart(2, "0")}m` : ""}` : `${m}m`;

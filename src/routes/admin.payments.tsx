@@ -1,0 +1,33 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
+import { AdminPageHeader } from '@/components/admin/AdminShell';
+import { PaymentDetails } from '@/components/payments/PaymentHistory';
+import { PaymentLabel } from '@/components/payments/PaymentControls';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { adminPaymentQuery, paymentLabels, paymentService, type AdminPayments, type Payment } from '@/services/paymentService';
+import { inr } from '@/lib/format';
+
+export const Route=createFileRoute('/admin/payments')({head:()=>({meta:[{title:'Payment management — RAAHI Admin'},{name:'description',content:'Review ride payments, cash collections, and refunds.'},{property:'og:title',content:'Payment management — RAAHI Admin'},{property:'og:description',content:'RAAHI transaction and refund management.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'}]}),component:Payments});
+const DEFAULT={q:'',method:'',status:'',from:'',to:''};
+function Payments(){
+  const [draft,setDraft]=useState(DEFAULT),[filters,setFilters]=useState(DEFAULT),[page,setPage]=useState(1),[data,setData]=useState<AdminPayments|null>(null),[error,setError]=useState(''),[revision,refresh]=useState(0);
+  const [selected,setSelected]=useState<Payment|null>(null),[reason,setReason]=useState(''),[refundError,setRefundError]=useState(''),[busy,setBusy]=useState(false);
+  useEffect(()=>{let live=true;setError('');setData(null);paymentService.admin(adminPaymentQuery(filters,page)).then(r=>{if(live)setData(r);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[filters,page,revision]);
+  const n=(predicate:(m:AdminPayments['summary'][number]['_id'])=>boolean)=>data?.summary.filter(x=>predicate(x._id)).reduce((sum,x)=>sum+x.count,0) ?? 0;
+  const stats=[['Online records',n(x=>x.method==='online')],['Cash collected',n(x=>x.status==='cash_collected')],['Cash pending',n(x=>x.status==='cash_pending')],['Successful',n(x=>x.status==='paid'||x.status==='cash_collected')],['Failed',n(x=>x.status==='failed')],['Refunded',n(x=>x.status==='refunded'||x.status==='partially_refunded')],['Refund pending',n(x=>x.status==='refund_pending')],['Gross captured / collected',inr((data?.summary.filter(x=>['paid','cash_collected','refund_pending','refunded','partially_refunded'].includes(x._id.status)).reduce((a,x)=>a+x.amount,0) ?? 0)/100)]];
+  const refund=async()=>{if(!selected||busy)return;setBusy(true);setRefundError('');try{const {payment}=await paymentService.refund(selected.id,reason);setSelected({...selected,status:payment.status,refundStatus:payment.refundStatus,refundId:payment.refundId,refundReason:payment.refundReason,refundedAmount:payment.refundedAmount});refresh(x=>x+1);}catch(e){setRefundError(e instanceof Error?e.message:'Refund could not be confirmed.');refresh(x=>x+1);}finally{setBusy(false);}};
+  return <><AdminPageHeader title="Payment management" description="Online fares, driver-confirmed cash collections, and refunds."/><form className="mb-6 flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();setPage(1);setFilters({...draft});}}>
+    <label className="grid gap-1 text-sm">Booking, passenger, or driver<Input value={draft.q} maxLength={100} onChange={e=>setDraft({...draft,q:e.target.value})}/></label>
+    <label className="grid gap-1 text-sm">Method<select className="h-9 rounded-md border border-input bg-background px-2" value={draft.method} onChange={e=>setDraft({...draft,method:e.target.value})}><option value="">All methods</option><option value="online">Online</option><option value="cash">Cash</option></select></label>
+    <label className="grid gap-1 text-sm">Status<select className="h-9 rounded-md border border-input bg-background px-2" value={draft.status} onChange={e=>setDraft({...draft,status:e.target.value})}><option value="">All statuses</option>{Object.entries(paymentLabels).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
+    <label className="grid gap-1 text-sm">From<Input type="date" value={draft.from} onChange={e=>setDraft({...draft,from:e.target.value})}/></label><label className="grid gap-1 text-sm">Through<Input type="date" min={draft.from || undefined} value={draft.to} onChange={e=>setDraft({...draft,to:e.target.value})}/></label><Button type="submit">Apply filters</Button>
+  </form>{error?<p role="alert" className="text-destructive">{error}</p>:!data?<p>Loading payments…</p>:<>
+    <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">{stats.map(([title,value])=><div key={title} className="hairline-card p-3"><dt className="text-sm text-muted-foreground">{title}</dt><dd className="font-display text-xl">{value}</dd></div>)}</dl>
+    {!data.payments.length?<p>No matching transactions.</p>:<ul className="space-y-2">{data.payments.map(p=><li key={p.id} className="hairline-card flex flex-wrap items-center justify-between gap-2 p-3"><div><p className="font-semibold">{p.reference || p.bookingId} · {p.route || 'Ride unavailable'}</p><p className="text-sm text-muted-foreground">{p.passengerName} / {p.driverName} · {inr(p.amount/100)} · {p.method}</p></div><PaymentLabel status={p.status}/><Button size="sm" variant="outline" onClick={()=>{setSelected(p);setReason('');setRefundError('');}}>Inspect payment</Button></li>)}</ul>}
+    <div className="mt-4 flex gap-2"><Button variant="outline" disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</Button><Button variant="outline" disabled={page*50>=data.total} onClick={()=>setPage(p=>p+1)}>Next</Button></div>
+  </>}
+    <Dialog open={Boolean(selected)} onOpenChange={o=>{if(!o&&!busy)setSelected(null);}}><DialogContent><DialogHeader><DialogTitle>Transaction details</DialogTitle><DialogDescription>{selected?.passengerName} / {selected?.driverName}</DialogDescription></DialogHeader>{selected&&<PaymentDetails p={selected}/>}{selected?.status==='refund_pending'&&!selected.refundStatus&&<label className="grid gap-1 text-sm">Refund reason<Input value={reason} maxLength={300} onChange={e=>setReason(e.target.value)}/></label>}{refundError&&<p role="alert" className="text-destructive">{refundError}</p>}<DialogFooter>{selected?.status==='refund_pending'&&!selected.refundStatus&&<Button variant="destructive" disabled={busy||reason.trim().length<3} onClick={()=>void refund()}>{busy?'Requesting refund…':'Request full Razorpay refund'}</Button>}</DialogFooter></DialogContent></Dialog>
+  </>;
+}

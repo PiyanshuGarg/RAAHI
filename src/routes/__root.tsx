@@ -100,18 +100,30 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  useEffect(() => { void hydrateDemo(); }, []);
+  useEffect(() => {
+    void hydrateDemo();
+    // Restore a real backend session (HttpOnly cookie) after refresh.
+    // No-op in demo mode; never disturbs a stored demo session.
+    void import("@/services/authService").then((m) => m.authService.restoreSession());
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion="user">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-card focus:px-4 focus:py-2">Skip to content</a>
-        <Navbar />
-        <motion.main id="main" key={path} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
+        {path.startsWith("/admin") ? (
+          // Admin console has its own chrome, separate from the passenger site.
           <Outlet />
-        </motion.main>
-        <Footer />
-        <MobileBar />
+        ) : (
+          <>
+            <Navbar />
+            <motion.main id="main" key={path} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
+              <Outlet />
+            </motion.main>
+            <Footer />
+            <MobileBar />
+          </>
+        )}
         <Toaster position="top-center" richColors />
       </MotionConfig>
     </QueryClientProvider>

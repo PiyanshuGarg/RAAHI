@@ -213,9 +213,10 @@ export const useDemo = create<DemoState>()(
           };
         }),
       publish: (input) => {
-        const o = getLocation(input.originId)!;
-        const d = getLocation(input.destinationId)!;
-        const route = estimateRoute([o, d]);
+        const o = input.origin ?? getLocation(input.originId);
+        const d = input.destination ?? getLocation(input.destinationId);
+        if (!o || !d) throw new Error("Choose both locations from the suggestions");
+        const route = input.route ?? estimateRoute([o, d]);
         const me = get().user;
         const ride: Ride = {
           id: uid("r"),

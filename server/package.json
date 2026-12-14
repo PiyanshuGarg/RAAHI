@@ -2,16 +2,43 @@
   "name": "raahi-server",
   "version": "0.1.0",
   "private": true,
-  "description": "RAAHI backend API (Express + MongoDB). Phase 1: foundation only.",
+  "description": "RAAHI backend API (Express + MongoDB). Foundation and Phase 2 models.",
   "main": "src/server.js",
   "scripts": {
     "dev": "node --watch src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/models/fields.js && node --check src/models/User.js && node --check src/models/Ride.js && node --check src/models/Booking.js && node --check src/routes/auth.routes.js && node --check src/routes/rides.routes.js && node --check src/routes/bookings.routes.js && node --check src/routes/notifications.routes.js && node --check src/services/notifications.js && node --check src/models/Notification.js && node --check src/middleware/auth.js && node --check src/middleware/requireDatabase.js && node --check src/middleware/csrfOrigin.js && node --check src/utils/jwt.js && node --check test/models.test.js && node --check test/auth.test.js && node --check test/rides.test.js && node --check test/rides-read.test.js && node --check test/bookings.test.js && node --check scripts/create-notification-indexes.js && node --check src/routes/admin.routes.js && node --check src/services/adminBootstrap.js && node --check scripts/create-admin.js && node --check scripts/create-test-admin.js && node --check test/admin.test.js",
+    "db:indexes:notifications": "node scripts/create-notification-indexes.js",
+    "admin:create": "node scripts/create-admin.js",
+    "admin:create-test": "node scripts/create-test-admin.js",
+    "driver:create-test": "node scripts/create-test-driver.js",
+    "test:documents": "node scripts/create-test-documents.js",
+    "db:indexes:verification": "node scripts/create-verification-indexes.js",
+    "check:verification": "node --check src/models/DriverVerification.js && node --check src/models/AuditLog.js && node --check src/services/verification.js && node --check src/routes/verification.routes.js && node --check scripts/create-verification-indexes.js && node --check scripts/create-test-driver.js && node --check scripts/create-test-documents.js && node --check test/verification.test.js",
+    "db:indexes:ratings": "node scripts/create-rating-indexes.js",
+    "check:ratings": "node --check src/models/Rating.js && node --check src/models/RatingReport.js && node --check src/services/ratings.js && node --check src/routes/ratings.routes.js && node --check scripts/create-rating-indexes.js && node --check test/ratings.test.js",
+    "db:indexes:tracking": "node scripts/create-tracking-indexes.js",
+    "db:indexes:chat": "node scripts/create-chat-indexes.js",
+    "check:chat": "node --check src/models/Conversation.js && node --check src/models/Message.js && node --check src/models/ConversationReport.js && node --check src/services/chat.js && node --check src/services/realtime.js && node --check src/routes/conversations.routes.js && node --check src/routes/conversationReports.admin.routes.js && node --check scripts/create-chat-indexes.js && node --check test/chat.test.js",
+    "db:indexes:payments": "node scripts/create-payment-indexes.js"
   },
   "dependencies": {
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
-    "mongoose": "^8.9.5"
+    "express-rate-limit": "^8.7.3",
+    "file-type": "^22.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.9.5",
+    "pdf-lib": "1.17",
+    "razorpay": "^2.9.8",
+    "sharp": "^0.35.5",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^11.3.0"
   }
 }

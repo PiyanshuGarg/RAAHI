@@ -31,8 +31,14 @@ dist-ssr
 *.sln
 *.sw?
 
-
 # Environment variables and secrets
 .env
 .env.*
 !.env.example
+server/.env
+server/.env.*
+!server/.env.example
+
+# Local dependencies
+node_modules/
+server/node_modules/

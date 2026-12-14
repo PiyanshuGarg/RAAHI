@@ -2,9 +2,12 @@ import { api, delay } from "@/lib/api";
 import { config } from "@/lib/config";
 import { useDemo } from "@/store/demoStore";
 import type { Booking } from "@/types";
+import type { PaymentMethod } from "@/services/paymentService";
+import { mapBackendRide } from "@/services/rideService";
+import { signalNotificationsChanged } from "@/services/notificationService";
 
 export interface BookingService {
-  create(rideId: string, seats: number): Promise<Booking>;
+  create(rideId: string, seats: number, paymentMethod?: PaymentMethod): Promise<Booking>;
   cancel(bookingId: string): Promise<void>;
   mine(): Promise<Booking[]>;
 }
@@ -38,10 +41,24 @@ const mock: BookingService = {
   },
 };
 
+// Server responses: rideSnapshot can be null if a ride document was removed.
+type BackendBooking = Omit<Booking, "rideSnapshot"> & { rideSnapshot: Booking["rideSnapshot"] | null };
+export const mapBackendBookings = (list: BackendBooking[]): Booking[] =>
+  list.filter((b): b is Booking => !!b.rideSnapshot).map((b) => ({ ...b, rideSnapshot: mapBackendRide(b.rideSnapshot) }));
+
 const http: BookingService = {
-  create: (rideId, seats) => api<Booking>("/bookings", { method: "POST", json: { rideId, seats } }),
-  cancel: (id) => api<void>(`/bookings/${id}/cancel`, { method: "POST" }),
-  mine: () => api<Booking[]>("/bookings/me"),
+  // Only rideId + seats are sent; price, passenger and status are set by the server.
+  create: async (rideId, seats, paymentMethod) => {
+    const body = await api<{ booking: BackendBooking }>("/bookings", { method: "POST", json: { rideId, seats, paymentMethod } });
+    signalNotificationsChanged();
+    return mapBackendBookings([body.booking])[0];
+  },
+  cancel: async (id) => { await api(`/bookings/${encodeURIComponent(id)}/cancel`, { method: "POST" }); signalNotificationsChanged(); },
+  mine: async () => mapBackendBookings((await api<{ bookings: BackendBooking[] }>("/bookings/my")).bookings),
 };
+
+/** Real mode: booking requests on rides owned by the signed-in driver. */
+export const driverRequests = async (): Promise<Booking[]> =>
+  mapBackendBookings((await api<{ bookings: BackendBooking[] }>("/bookings/driver/requests")).bookings);
 
 export const bookingService: BookingService = config.useMock ? mock : http;

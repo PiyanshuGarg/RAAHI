@@ -1,5 +1,6 @@
 import { config } from "@/lib/config";
 import { MATCHING } from "@/lib/matchingConfig";
+import { validCoordinates } from "@/lib/coordinates";
 
 export type LngLat = [number, number];
 export interface RoadRoute {
@@ -56,8 +57,12 @@ async function ors(points: LngLat[]): Promise<RoadRoute> {
     body: JSON.stringify({ coordinates: points }),
   });
   const f = body?.features?.[0];
-  if (!f?.geometry?.coordinates?.length) throw new RoutingError("no_route", "No road route found");
-  return { geometry: f.geometry.coordinates, distanceKm: f.properties.summary.distance / 1000, durationMin: f.properties.summary.duration / 60 };
+  return parseRoadRoute(f?.geometry, f?.properties?.summary?.distance, f?.properties?.summary?.duration);
+}
+
+function parseRoadRoute(geometry: { type?: string; coordinates?: unknown } | undefined, distance: unknown, duration: unknown): RoadRoute {
+  if (geometry?.type !== "LineString" || !Array.isArray(geometry.coordinates) || geometry.coordinates.length < 2 || !geometry.coordinates.every(validCoordinates) || typeof distance !== "number" || !Number.isFinite(distance) || distance <= 0 || typeof duration !== "number" || !Number.isFinite(duration) || duration <= 0) throw new RoutingError("no_route", "No valid driving route returned by the routing service");
+  return { geometry: geometry.coordinates, distanceKm: distance / 1000, durationMin: duration / 60 };
 }
 
 async function osrm(points: LngLat[]): Promise<RoadRoute> {
@@ -65,14 +70,14 @@ async function osrm(points: LngLat[]): Promise<RoadRoute> {
   const body = await fetchJson(`${base}/route/v1/driving/${points.map((p) => `${p[0]},${p[1]}`).join(";")}?overview=full&geometries=geojson`);
   const r = body?.routes?.[0];
   if (body?.code !== "Ok" || !r?.geometry?.coordinates?.length) throw new RoutingError("no_route", "No road route found");
-  return { geometry: r.geometry.coordinates, distanceKm: r.distance / 1000, durationMin: r.duration / 60 };
+  return parseRoadRoute(r.geometry, r.distance, r.duration);
 }
 
 /** Real road route through the given points, in order. Never falls back to invented geometry. */
 export function roadRoute(points: LngLat[]): Promise<RoadRoute> {
   const provider = routingProvider();
   if (provider === "none") return Promise.reject(new RoutingError("not_configured", "No routing provider configured"));
-  if (points.length < 2 || points.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) return Promise.reject(new RoutingError("no_route", "Missing coordinates"));
+  if (points.length < 2 || !points.every(validCoordinates) || points.every((p) => p[0] === points[0][0] && p[1] === points[0][1])) return Promise.reject(new RoutingError("no_route", "Choose two different valid locations"));
   const key = `${provider}:${keyOf(points)}`;
   let hit = cache.get(key);
   if (!hit) {

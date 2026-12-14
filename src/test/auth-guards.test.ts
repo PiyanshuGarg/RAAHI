@@ -46,9 +46,15 @@ describe("auth UI rules", () => {
     expect(passwordStrength("abc")).toBe(0);
     expect(passwordStrength("Raahi2026!")).toBe(4);
   });
-  it("google and phone sign-in stay pending and never log in", async () => {
-    await expect(authService.loginWithGoogle()).rejects.toBeInstanceOf(AuthPendingError);
-    await expect(authService.loginWithPhone("9876543210", "123456")).rejects.toBeInstanceOf(AuthPendingError);
+  it("google sign-in and password reset stay pending in demo mode and never log in", async () => {
+    await expect(authService.loginWithGoogleToken("fake-token")).rejects.toBeInstanceOf(AuthPendingError);
+    await expect(authService.requestPasswordReset("a@example.test")).rejects.toBeInstanceOf(AuthPendingError);
     expect(authService.getCurrentUser()).toBeNull();
+  });
+  it("demo sign-in is local, labelled demo, and works in every mode", async () => {
+    const user = await authService.signInDemo("passenger");
+    expect(user.demo).toBe(true);
+    expect(authService.getCurrentUser()?.email).toBe(user.email);
+    await authService.signOut();
   });
 });

@@ -1,4 +1,9 @@
 import "@testing-library/jest-dom/vitest";
+import { config } from "@/lib/config";
+
+// Existing demo regression suites explicitly test the mock adapter, regardless
+// of the application's real-mode default. Real tests override this locally.
+config.useMock = true;
 
 Object.defineProperty(window, "scrollTo", {
   writable: true,

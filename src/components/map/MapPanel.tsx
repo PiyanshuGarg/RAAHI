@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Map as MLMap, Marker, GeoJSONSource } from "maplibre-gl";
 import { config } from "@/lib/config";
 import type { Ride } from "@/types";
+import type { GPSLocation } from "@/services/trackingService";
 import type { RouteMatch } from "@/lib/routeMatch";
 
 export interface MatchOverlay { rideId: string; match: RouteMatch; pickup: [number, number]; drop: [number, number] }
@@ -13,14 +14,15 @@ const LIME = "#B8E986";
 
 /**
  * MapLibre map. maplibre-gl is imported dynamically inside useEffect so it never runs during SSR.
- * Route lines are SAMPLE geometry unless a routing provider is wired through the backend.
+ * Stored provider geometry is rendered as-is; historical samples remain labelled.
  */
-export function MapPanel({ rides, selectedId, className, interactive = true, overlay }: { rides: Ride[]; selectedId?: string; className?: string; interactive?: boolean; overlay?: MatchOverlay }) {
+export function MapPanel({ rides, selectedId, className, interactive = true, overlay, liveLocation }: { rides: Ride[]; selectedId?: string; className?: string; interactive?: boolean; overlay?: MatchOverlay; liveLocation?: GPSLocation | null }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const markers = useRef<Marker[]>([]);
   const matchMarkers = useRef<Marker[]>([]);
   const matchAdded = useRef(false);
+  const liveMarker = useRef<Marker | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -114,6 +116,7 @@ export function MapPanel({ rides, selectedId, className, interactive = true, ove
       markers.current = [];
       matchMarkers.current.forEach((marker) => marker.remove());
       matchMarkers.current = [];
+      liveMarker.current?.remove(); liveMarker.current = null;
       instance?.remove();
       if (map.current === instance) map.current = null;
     };
@@ -194,6 +197,25 @@ export function MapPanel({ rides, selectedId, className, interactive = true, ove
     return () => { off = true; clear(); };
   }, [overlay, loaded]);
 
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !loaded) return;
+    if (!liveLocation) { liveMarker.current?.remove(); liveMarker.current = null; return; }
+    let cancelled = false;
+    void import("maplibre-gl").then((mod) => {
+      if (cancelled || map.current !== m) return;
+      const ml = ((mod as unknown as { default?: typeof mod }).default ?? mod);
+      if (!liveMarker.current) {
+        const dot = document.createElement("div");
+        dot.className = "size-6 rounded-full border-4 border-card bg-primary shadow-soft";
+        dot.setAttribute("aria-label", "Live driver location");
+        liveMarker.current = new ml.Marker({ element: dot }).setLngLat([liveLocation.longitude, liveLocation.latitude]).addTo(m);
+      }
+      liveMarker.current.setLngLat([liveLocation.longitude, liveLocation.latitude]);
+    });
+    return () => { cancelled = true; };
+  }, [liveLocation, loaded]);
+
   const sample = rides.some((r) => r.route.isSample && overlay?.rideId !== r.id);
 
   return (
@@ -215,6 +237,7 @@ export function MapPanel({ rides, selectedId, className, interactive = true, ove
       )}
       {overlay && loaded && <span className="pointer-events-none absolute bottom-3 right-3 rounded-md bg-card/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground shadow-soft">Road route · your segment dashed</span>}
       {sample && loaded && <span className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-card/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground shadow-soft">Sample route · not live</span>}
+      {!sample && rides.length > 0 && !overlay && loaded && <span className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-card/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground shadow-soft">Calculated driving route</span>}
     </div>
   );
 }

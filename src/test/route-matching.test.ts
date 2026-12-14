@@ -69,19 +69,29 @@ describe("smart route matching", () => {
   });
 });
 
+/** Pin provider config explicitly so ambient env (e.g. a real VITE_ORS_API_KEY) cannot leak into tests. */
+async function withProviders(p: { orsApiKey?: string; osrmBaseUrl?: string }) {
+  vi.resetModules();
+  const actual = await vi.importActual<typeof import("@/lib/config")>("@/lib/config");
+  vi.doMock("@/lib/config", () => ({ config: { ...actual.config, orsApiKey: p.orsApiKey ?? "", osrmBaseUrl: p.osrmBaseUrl ?? "" } }));
+}
+
 describe("routing provider handling", () => {
-  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); vi.unstubAllGlobals(); });
+  afterEach(() => { vi.doUnmock("@/lib/config"); vi.unstubAllEnvs(); vi.resetModules(); vi.unstubAllGlobals(); });
 
   it("without a provider, routing rejects with not_configured and invents nothing", async () => {
-    vi.stubEnv("VITE_ORS_API_KEY", "");
-    vi.stubEnv("VITE_OSRM_BASE_URL", "");
-    const { roadRoute, routingAvailable } = await import("@/services/routingService");
+    await withProviders({});
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const { roadRoute, routingAvailable, routingProvider } = await import("@/services/routingService");
+    expect(routingProvider()).toBe("none");
     expect(routingAvailable()).toBe(false);
     await expect(roadRoute([AMB, KNL])).rejects.toMatchObject({ code: "not_configured" });
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("missing coordinates are rejected before calling the provider", async () => {
-    vi.stubEnv("VITE_OSRM_BASE_URL", "https://osrm.test");
+    await withProviders({ osrmBaseUrl: "https://osrm.test" });
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     const { roadRoute } = await import("@/services/routingService");
@@ -90,8 +100,7 @@ describe("routing provider handling", () => {
   });
 
   it("a routing outage leaves the eligible base ride dataset unchanged", async () => {
-    vi.stubEnv("VITE_OSRM_BASE_URL", "https://osrm.test");
-    vi.stubEnv("VITE_ORS_API_KEY", "");
+    await withProviders({ osrmBaseUrl: "https://osrm.test" });
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
     const { makeSeedRides } = await import("@/data/rides");
     const { matchRides } = await import("@/services/rideService");
@@ -107,17 +116,17 @@ describe("routing provider handling", () => {
   });
 
   it("smartMatch sorts candidates by real-route score and drops infeasible ones", async () => {
-    vi.stubEnv("VITE_OSRM_BASE_URL", "https://osrm.test");
+    await withProviders({ osrmBaseUrl: "https://osrm.test" });
     // Fake OSRM: straight polyline through requested points.
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       const pts = decodeURIComponent(url.split("/driving/")[1].split("?")[0]).split(";").map((p) => p.split(",").map(Number) as LngLat);
       const r = line(...pts);
-      return new Response(JSON.stringify({ code: "Ok", routes: [{ geometry: { coordinates: r.geometry }, distance: r.distanceKm * 1000, duration: r.durationMin * 60 }] }));
+      return new Response(JSON.stringify({ code: "Ok", routes: [{ geometry: { type: "LineString", coordinates: r.geometry }, distance: r.distanceKm * 1000, duration: r.durationMin * 60 }] }));
     }));
     const { smartMatch } = await import("@/services/matchService");
     const mk = (id: string, pts: LngLat[]) => ({ id, stops: pts.map((c, i) => ({ location: { id: `${id}${i}`, name: id, region: "", coords: c }, time: "08:00", kind: i === 0 ? "pickup" : i === pts.length - 1 ? "dropoff" : "stop" })), origin: { coords: pts[0] }, destination: { coords: pts[pts.length - 1] } }) as never;
     const res = await smartMatch([mk("onroute", [CHD, AMB, KNL, DEL]), mk("reverse", [DEL, KNL, AMB, CHD]), mk("offset", [[76.85, 30.7], [76.86, 30.37], [77.04, 29.69], [77.25, 28.6]])], AMB, KNL);
     expect(res.matches.has("reverse")).toBe(false);
-    expect(res.matches.get("onroute")!.score).toBeGreaterThan(res.matches.get("offset")?.score ?? 0);
+    expect(res.matches.get("onroute")?.score).toBeGreaterThan(res.matches.get("offset")?.score ?? 0);
   });
 });

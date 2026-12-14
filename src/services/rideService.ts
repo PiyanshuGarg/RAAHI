@@ -1,9 +1,10 @@
-import { api, delay } from "@/lib/api";
+import { api, ApiError, delay } from "@/lib/api";
 import { config } from "@/lib/config";
 import { useDemo } from "@/store/demoStore";
 import type { PublishRideInput, Ride, RideSearch } from "@/types";
-import { findLocationByName } from "@/data/locations";
+import { findLocationByName, LOCATIONS } from "@/data/locations";
 import { isoDate, todayPlus } from "@/lib/format";
+import { validCoordinates } from "@/lib/coordinates";
 
 export const normalizeCity = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -72,10 +73,46 @@ const mock: RideService = {
   },
 };
 
+/** Map the Offer-a-Ride form input to the backend Ride schema (POST /api/rides). */
+export function toBackendRidePayload(input: PublishRideInput) {
+  const origin = input.origin ?? LOCATIONS.find((l) => l.id === input.originId);
+  const destination = input.destination ?? LOCATIONS.find((l) => l.id === input.destinationId);
+  if (!origin || !destination || !validCoordinates(origin.coords) || !validCoordinates(destination.coords)) throw new ApiError(400, "Choose both cities from the list.");
+  return {
+    origin,
+    destination,
+    date: input.date,
+    departure: input.departure,
+    pricePerSeat: input.pricePerSeat,
+    seatsTotal: input.seats,
+    pickupNote: input.pickupNote,
+    dropoffNote: input.dropoffNote,
+    preferences: input.preferences,
+    ...(input.route ? { route: input.route } : {}),
+  };
+}
+
+/** MongoDB documents carry _id; the frontend Ride type uses id. */
+type BackendRide = Ride & { _id?: string };
+export const mapBackendRide = (r: BackendRide): Ride => ({ ...r, id: r.id ?? r._id ?? "" });
+
 const http: RideService = {
-  search: (q) => api<Ride[]>(`/rides?${new URLSearchParams(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]))}`),
-  get: (id) => api<Ride>(`/rides/${encodeURIComponent(id)}`).catch(() => null),
-  publish: (input) => api<Ride>("/rides", { method: "POST", json: input }),
+  search: async (q) => {
+    const params = new URLSearchParams(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]));
+    const body = await api<{ rides: BackendRide[]; total: number; page: number; pages: number }>(`/rides?${params}`);
+    return body.rides.map(mapBackendRide);
+  },
+  get: async (id) => {
+    const body = await api<{ ride: BackendRide }>(`/rides/${encodeURIComponent(id)}`);
+    return mapBackendRide(body.ride);
+  },
+  publish: async (input) => {
+    const body = await api<{ success: boolean; message: string; ride: BackendRide }>("/rides", {
+      method: "POST",
+      json: toBackendRidePayload(input),
+    });
+    return mapBackendRide(body.ride);
+  },
 };
 
 export const rideService: RideService = config.useMock ? mock : http;

@@ -23,27 +23,34 @@ describe("Account switching and logout", () => {
   });
 
   it("restores the selected account's name, role and preferences rather than the previous profile", async () => {
-    await authService.signUp({ name: "Account A", email: "A@example.test", password: "demo-password", role: "driver" });
+    useDemo.getState().signIn({ name: "Account A", email: "a@example.test", role: "passenger" });
     useDemo.getState().updateUser({ bio: "A's biography" });
     useDemo.getState().setPrivacy({ showPhone: true });
     await authService.signOut();
-    await authService.signUp({ name: "Account B", email: "b@example.test", password: "demo-password", role: "passenger" });
+    useDemo.getState().signIn({ name: "Account B", email: "b@example.test", role: "passenger" });
     expect(useDemo.getState().user).toMatchObject({ name: "Account B", email: "b@example.test", avatar: "", reviews: [] });
     expect(useDemo.getState().user?.bio).toBeUndefined();
     expect(useDemo.getState().privacy.showPhone).toBe(false);
     await authService.signOut();
-    await authService.signIn("a@example.test", "demo-password");
-    expect(useDemo.getState().user).toMatchObject({ name: "Account A", role: "driver", bio: "A's biography" });
+    useDemo.getState().signIn({ email: "a@example.test", role: "passenger" });
+    expect(useDemo.getState().user).toMatchObject({ name: "Account A", role: "passenger", bio: "A's biography" });
     expect(useDemo.getState().privacy.showPhone).toBe(true);
   });
 
   it("keeps the existing demo identities and restores a cleared session as signed out after hydration", async () => {
-    await authService.signIn("piya@example.com", "demo-password");
+    await authService.signInDemo("passenger");
     expect(useDemo.getState().user?.name).toBe("Piya Sharma");
     await authService.signOut();
     await useDemo.persist.rehydrate();
     expect(useDemo.getState().user).toBeNull();
-    await authService.signIn("simran@example.com", "demo-password");
-    expect(useDemo.getState().user).toMatchObject({ name: "Simran Kaur", role: "driver" });
+    await authService.signInDemo("driver");
+    expect(useDemo.getState().user).toMatchObject({ role: "driver", demo: true });
+  });
+
+  it("never accepts email/password without the real server (random or unknown credentials)", async () => {
+    await expect(authService.signIn("nobody@example.test", "random-guess-123")).rejects.toThrow(/not connected/);
+    await expect(authService.signIn("piya@example.com", "wrong")).rejects.toThrow(/not connected/);
+    await expect(authService.signUp({ name: "X", email: "x@example.test", password: "Password123!" })).rejects.toThrow(/not connected/);
+    expect(useDemo.getState().user).toBeNull();
   });
 });

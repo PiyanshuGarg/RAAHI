@@ -1,14 +1,16 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, PartyPopper, Save } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useDemo } from "@/store/demoStore";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { AUTH_MESSAGES } from "@/lib/auth";
 import { rideService } from "@/services/rideService";
-import { findLocationByName } from "@/data/locations";
-import { estimateRoute, suggestedFare } from "@/lib/geo";
+import { ApiError } from "@/lib/api";
+import { config } from "@/lib/config";
+import { suggestedFare } from "@/lib/geo";
+import { roadRoute, routingProvider } from "@/services/routingService";
 import { duration, inr, todayPlus } from "@/lib/format";
 import { LocationInput } from "@/components/search/LocationInput";
 import { DatePicker } from "@/components/search/DatePicker";
@@ -19,9 +21,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import type { Ride, RidePreferences } from "@/types";
+import type { Location, Ride, RidePreferences, Route as RideRoute } from "@/types";
 import { DRIVERS } from "@/data/users";
 import { cn } from "@/lib/utils";
+import { useDriverVerification } from "@/components/verification/VerificationStatus";
 
 export const Route = createFileRoute("/offer-ride")({
   head: () => ({
@@ -45,6 +48,7 @@ const STEPS = ["Route", "When", "Pickup & drop-off", "Vehicle & seats", "Price",
 
 interface Form {
   from: string; to: string; date: string; time: string; pickup: string; dropoff: string;
+  origin?: Location; destination?: Location;
   make: string; model: string; color: string; plate: string; seats: number; price: number; prefs: RidePreferences;
 }
 const blank = (): Form => ({
@@ -54,6 +58,7 @@ const blank = (): Form => ({
 });
 
 function OfferRide() {
+  const verification = useDriverVerification();
   const ready = useDemo((s) => s.ready);
   const draft = useDemo((s) => s.offerDraft) as Partial<Form> | null;
   const saveDraft = useDemo((s) => s.saveDraft);
@@ -64,12 +69,31 @@ function OfferRide() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [published, setPublished] = useState<Ride | null>(null);
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
 
   useEffect(() => { if (ready && draft) setF((x) => ({ ...x, ...draft })); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const o = findLocationByName(f.from);
-  const d = findLocationByName(f.to);
-  const est = useMemo(() => (o && d && o.id !== d.id ? estimateRoute([o, d]) : null), [o, d]);
+  const o = f.origin;
+  const d = f.destination;
+  const routeKey = o && d ? JSON.stringify([o.coords, d.coords]) : "";
+  const [calculation, setCalculation] = useState<{ key: string; route?: RideRoute; error?: string }>({ key: "" });
+  const [routeRetry, setRouteRetry] = useState(0);
+  const est = calculation.key === routeKey ? calculation.route : undefined;
+  const routeError = calculation.key === routeKey ? calculation.error : undefined;
+  const routeLoading = !!routeKey && !est && !routeError;
+  useEffect(() => {
+    if (!o || !d) return;
+    let active = true;
+    setCalculation({ key: routeKey });
+    if (routingProvider() !== "ors") {
+      setCalculation({ key: routeKey, error: "Driving route unavailable: OpenRouteService is not configured (VITE_ORS_API_KEY)." });
+      return;
+    }
+    roadRoute([o.coords, d.coords]).then((route) => {
+      if (active) setCalculation({ key: routeKey, route: { ...route, isSample: false } });
+    }).catch((err: Error) => { if (active) setCalculation({ key: routeKey, error: err.message }); });
+    return () => { active = false; };
+  }, [routeKey, routeRetry]); // eslint-disable-line react-hooks/exhaustive-deps
   const fare = est ? suggestedFare(est.distanceKm) : null;
   useEffect(() => { if (fare && !f.price) setF((x) => ({ ...x, price: fare.suggested })); }, [fare?.suggested]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -81,6 +105,7 @@ function OfferRide() {
       if (!o) e.from = "Choose a starting city from the list";
       if (!d) e.to = "Choose a destination from the list";
       if (o && d && o.id === d.id) e.to = "Destination must differ from origin";
+      if (o && d && !est) e.route = routeError ?? "Wait for the driving route to finish calculating";
     }
     if (s === 1) {
       if (!f.date) e.date = "Pick a date";
@@ -89,8 +114,10 @@ function OfferRide() {
       else if (f.date && f.date >= todayPlus(0) && new Date(`${f.date}T${f.time}:00`).getTime() <= Date.now()) e.time = "Departure can't be in the past";
     }
     if (s === 2) {
-      if (f.pickup.trim().length < 3) e.pickup = "Describe where passengers meet you";
-      if (f.dropoff.trim().length < 3) e.dropoff = "Describe the drop-off point";
+      if (f.pickup.trim().length < 3) e.pickup = "Describe where passengers meet you (at least 3 characters)";
+      else if (f.pickup.trim().length > 500) e.pickup = "Keep the pickup note under 500 characters";
+      if (f.dropoff.trim().length < 3) e.dropoff = "Describe the drop-off point (at least 3 characters)";
+      else if (f.dropoff.trim().length > 500) e.dropoff = "Keep the drop-off note under 500 characters";
     }
     if (s === 3) {
       if (!f.make.trim()) e.make = "Required";
@@ -109,25 +136,50 @@ function OfferRide() {
   };
 
   const publish = async () => {
-    if (![0, 1, 2, 3, 4].every(validate)) return;
+    if (inFlight.current) return; // duplicate-submit guard (faster than the disabled re-render)
+    const firstInvalid = [0, 1, 2, 3, 4].find((s) => !validate(s));
+    if (firstInvalid !== undefined) { setStep(firstInvalid); toast.error("Please fix the highlighted fields."); return; }
+    if (!o || !d || !est) return;
+    inFlight.current = true;
     setBusy(true);
-    const ride = await rideService.publish({
-      originId: o!.id, destinationId: d!.id, date: f.date, departure: f.time, pickupNote: f.pickup, dropoffNote: f.dropoff,
-      vehicle: { make: f.make, model: f.model, color: f.color, year: 2023, plate: f.plate.toUpperCase(), seats: f.seats + 1 },
-      seats: f.seats, pricePerSeat: f.price, preferences: f.prefs,
-    });
-    setBusy(false);
-    setPublished(ride);
+    try {
+      const ride = await rideService.publish({
+        originId: o.id, destinationId: d.id, origin: o, destination: d, route: est, date: f.date, departure: f.time, pickupNote: f.pickup.trim(), dropoffNote: f.dropoff.trim(),
+        vehicle: { make: f.make, model: f.model, color: f.color, year: 2023, plate: f.plate.toUpperCase(), seats: f.seats + 1 },
+        seats: f.seats, pricePerSeat: f.price, preferences: f.prefs,
+      });
+      setPublished(ride);
+      toast.success(config.useMock ? "Ride published (demo)." : "Ride saved to your RAAHI account.");
+    } catch (err) {
+      const e = err instanceof ApiError ? err : new ApiError(0, "Something went wrong. Please try again.");
+      const fieldErrors = (e.body as { errors?: Record<string, string> } | undefined)?.errors;
+      if (fieldErrors && typeof fieldErrors === "object") {
+        // Map backend field names onto this form's fields so messages show inline.
+        const map: Record<string, string> = { pickupNote: "pickup", dropoffNote: "dropoff", origin: "from", destination: "to", departure: "time", pricePerSeat: "price", seatsTotal: "seats" };
+        setErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(fieldErrors).map(([k, v]) => [map[k] ?? k, v])) }));
+      }
+      toast.error(e.message);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
   };
+
+  if (!config.useMock && (verification.isPending || verification.error || verification.data?.status !== "approved")) return (
+    <div className="container-r pb-24 pt-28"><h1 className="text-4xl">Driver verification required</h1>
+      <p className="mt-4 text-muted-foreground">{verification.isPending ? "Loading verification…" : verification.error ? verification.error.message : verification.data?.status === "pending" ? "Your application is pending admin review. You can publish after approval." : verification.data?.status === "rejected" ? "Your application was rejected. Submit corrected documents for review." : "Submit your driving licence and vehicle RC before publishing a ride."}</p>
+      <div className="mt-6 flex flex-wrap gap-3"><Button asChild><Link to="/driver/verification">Driver verification</Link></Button>{verification.error && <Button variant="outline" onClick={() => void verification.refetch()}>Try again</Button>}</div>
+    </div>
+  );
 
   if (published) return (
     <div className="container-r grid min-h-[80vh] place-items-center pb-24 pt-28">
       <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="max-w-lg text-center">
         <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-lime text-forest-deep"><PartyPopper className="size-7" /></div>
         <h1 className="mt-6 text-5xl font-normal">Your ride is live.</h1>
-        <p className="mt-3 text-muted-foreground">{published.origin.name} → {published.destination.name} on {published.date} at {published.departure}. It now appears in ride discovery for this browser (demo).</p>
+        <p className="mt-3 text-muted-foreground">{published.origin.name} → {published.destination.name} on {published.date} at {published.departure}. {config.useMock ? "It now appears in ride discovery for this browser (demo)." : "It's saved to your RAAHI account."}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Button asChild size="lg"><Link to="/ride/$rideId" params={{ rideId: published.id }}>View ride</Link></Button>
+          {config.useMock && <Button asChild size="lg"><Link to="/ride/$rideId" params={{ rideId: published.id }}>View ride</Link></Button>}
           <Button asChild size="lg" variant="outline"><Link to="/driver">Driver workspace</Link></Button>
           <Button size="lg" variant="ghost" onClick={() => { setPublished(null); setF(blank()); setStep(0); }}>Offer another</Button>
         </div>
@@ -162,9 +214,12 @@ function OfferRide() {
             <motion.div key={step} custom={dir} initial={{ opacity: 0, x: 24 * dir }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 * dir }} transition={{ duration: 0.28 }} className="min-h-[18rem] space-y-5">
               {step === 0 && (<>
                 <h2 className="text-3xl">Where are you driving?</h2>
-                <LocationInput label="Leaving from" value={f.from} onChange={(v) => set("from", v)} error={errors.from} placeholder="Chandigarh" />
-                <LocationInput label="Going to" value={f.to} onChange={(v) => set("to", v)} error={errors.to} placeholder="Manali" />
-                {est && <p className="text-sm text-muted-foreground">Estimated {est.distanceKm} km · {duration(est.durationMin)} (sample estimate)</p>}
+                <LocationInput label="Leaving from" value={f.from} onChange={(v) => { set("from", v); set("origin", undefined); }} onSelect={(l) => set("origin", l)} error={errors.from} placeholder="Chandigarh" />
+                <LocationInput label="Going to" value={f.to} onChange={(v) => { set("to", v); set("destination", undefined); }} onSelect={(l) => set("destination", l)} error={errors.to} placeholder="Manali" />
+                {routeLoading && <p role="status" className="text-sm text-muted-foreground">Calculating driving route…</p>}
+                {routeError && <div role="alert" className="text-sm text-destructive">{routeError}<Button variant="ghost" size="sm" onClick={() => setRouteRetry((n) => n + 1)}>Retry route</Button></div>}
+                {errors.route && <p className="text-sm text-destructive">{errors.route}</p>}
+                {est && <p role="status" className="text-sm text-muted-foreground">Road distance {est.distanceKm.toFixed(1)} km · Estimated drive {duration(Math.round(est.durationMin))}</p>}
               </>)}
               {step === 1 && (<>
                 <h2 className="text-3xl">When do you leave?</h2>
@@ -199,7 +254,7 @@ function OfferRide() {
                 <Slider min={50} max={fare.high + 400} step={10} value={[f.price]} onValueChange={([v]) => set("price", v)} aria-label="Price per seat" />
                 <div className="rounded-xl bg-accent/60 p-4 text-sm">
                   <p className="font-bold text-forest">Fare guidance</p>
-                  <p className="mt-1 text-muted-foreground">For ~{est!.distanceKm} km we suggest {inr(fare.low)} – {inr(fare.high)}. Recommended: <button type="button" className="font-bold text-forest underline" onClick={() => set("price", fare.suggested)}>{inr(fare.suggested)}</button></p>
+                  <p className="mt-1 text-muted-foreground">For {est?.distanceKm.toFixed(1)} km we suggest {inr(fare.low)} – {inr(fare.high)}. Recommended: <Button type="button" variant="link" onClick={() => set("price", fare.suggested)}>{inr(fare.suggested)}</Button></p>
                   <p className="mt-2 text-muted-foreground">With {f.seats} seats filled you'd receive about <span className="font-bold text-foreground">{inr(f.price * f.seats)}</span> (demo estimate).</p>
                 </div>
                 {errors.price && <p className="text-sm text-destructive">{errors.price}</p>}
@@ -221,7 +276,7 @@ function OfferRide() {
               <Button variant="ghost" onClick={() => { saveDraft(f as never); toast.success("Draft saved in this browser"); }}><Save />Save draft</Button>
             </div>
             {step < 5 ? (
-              <Button size="lg" onClick={() => go(step + 1)}>Continue <ArrowRight className="transition-transform group-hover/btn:translate-x-1" /></Button>
+              <Button size="lg" disabled={step === 0 && routeLoading} onClick={() => go(step + 1)}>Continue <ArrowRight className="transition-transform group-hover/btn:translate-x-1" /></Button>
             ) : (
               <Button size="lg" disabled={busy} onClick={publish}><Check />{busy ? "Publishing…" : "Publish ride"}</Button>
             )}

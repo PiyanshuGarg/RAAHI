@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 const STATUS: Record<BookingStatus, string> = {
   confirmed: "bg-accent text-forest",
   pending: "bg-warning/20 text-coral-foreground",
+  rejected: "bg-destructive/10 text-destructive",
   cancelled: "bg-destructive/10 text-destructive",
   completed: "bg-secondary text-muted-foreground",
 };
